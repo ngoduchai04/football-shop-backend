@@ -1,0 +1,206 @@
+
+@baseUrl = http://localhost:8080
+
+### Thêm sản phẩm mới
+POST {{baseUrl}}/api/products
+Content-Type: application/json
+
+{
+  "categoryId": 1,
+  "productName": "Áo Manchester United sân nhà",
+  "sku": "MU-HOME-TEST-001",
+  "description": "Sản phẩm thử nghiệm API POST",
+  "price": 790000,
+  "imageUrl": "https://example.com/images/mu-home.jpg"
+}
+
+### Cập nhật sản phẩm
+PUT http://localhost:8080/api/products/2
+Content-Type: application/json
+
+{
+  "categoryId": 1,
+  "productName": "Áo Manchester United sân nhà",
+  "sku": "MU-HOME-TEST-001",
+  "description": "Đã cập nhật thông tin sản phẩm",
+  "price": 820000,
+  "imageUrl": "https://example.com/images/mu-home.jpg"
+}
+### Xóa mềm sản phẩm
+DELETE http://localhost:8080/api/products/2
+### Lấy danh sách danh mục
+GET http://localhost:8080/api/categories
+
+
+### Tạo danh mục mới
+POST http://localhost:8080/api/categories
+Content-Type: application/json
+
+{
+  "categoryName": "Áo đội tuyển quốc gia",
+  "description": "Áo bóng đá của các đội tuyển quốc gia"
+}
+### Tạo danh mục mới
+POST http://localhost:8080/api/categories
+Content-Type: application/json
+
+{
+  "categoryName": "Quần bóng đá",
+  "description": "Quần thi đấu bóng đá"
+}
+### Lấy danh sách danh mục
+GET http://localhost:8080/api/categories
+### Tạo danh mục mới
+POST http://localhost:8080/api/categories
+Content-Type: application/json
+
+{
+  "categoryName": "Giày bóng đá",
+  "description": "Giày dùng khi thi đấu bóng đá"
+}
+### Cập nhật danh mục
+PUT http://localhost:8080/api/categories/3
+Content-Type: application/json
+
+{
+  "categoryName": "Áo bóng đá",
+  "description": "Áo thi đấu bóng đá các câu lạc bộ"
+}
+### Xóa mềm danh mục
+DELETE http://localhost:8080/api/categories/3
+
+### Lấy danh sách biến thể sản phẩm
+GET http://localhost:8080/api/products/1/variants
+
+### Kiểm tra lỗi trùng size
+POST http://localhost:8080/api/products/1/variants
+Content-Type: application/json
+
+{
+  "size": "M",
+  "sku": "RM-HOME-TEST-M",
+  "stockQuantity": 10
+}
+### Kiểm tra lỗi trùng SKU
+POST http://localhost:8080/api/products/1/variants
+Content-Type: application/json
+
+{
+  "size": "XL",
+  "sku": "RM-HOME-S",
+  "stockQuantity": 12
+}
+
+### Cập nhật số lượng tồn kho
+PUT http://localhost:8080/api/variants/2/stock
+Content-Type: application/json
+
+{
+    "stockQuantity": 30
+}
+
+### Cập nhật thông tin biến thể size M
+PUT http://localhost:8080/api/products/1/variants/2
+Content-Type: application/json
+
+{
+    "size": "M",
+    "sku": "RM-HOME-M-NEW"
+}
+
+### Xóa biến thể sản phẩm size M
+DELETE http://localhost:8080/api/products/1/variants/2
+
+### Xóa biến thể không tồn tại
+DELETE http://localhost:8080/api/products/1/variants/9999
+
+
+### Đăng ký tài khoản mới
+POST http://localhost:8080/api/auth/register
+Content-Type: application/json
+
+{
+    "fullName": "Nguyen Van An",
+    "email": "an.nguyen01@gmail.com",
+    "password": "An123456",
+    "phone": "0912345678"
+}
+
+### Kiểm thử đăng ký với dữ liệu không hợp lệ
+POST http://localhost:8080/api/auth/register
+Content-Type: application/json
+
+{
+    "fullName": "",
+    "email": "email-khong-hop-le",
+    "password": "123",
+    "phone": "0912345678"
+}
+### Kiểm thử đăng ký với dữ liệu không hợp lệ
+POST http://localhost:8080/api/auth/register
+Content-Type: application/json
+
+{
+    "fullName": "",
+    "email": "email-khong-hop-le",
+    "password": "123",
+    "phone": "0912345678"
+}
+
+### Đăng nhập FootballShop
+POST http://localhost:8080/api/auth/login
+Content-Type: application/json
+
+{
+    "email": "an.nguyen01@gmail.com",
+    "password": "An123456"
+}
+
+
+### Kiểm thử đăng nhập sai mật khẩu
+POST http://localhost:8080/api/auth/login
+Content-Type: application/json
+
+{
+    "email": "an.nguyen01@gmail.com",
+    "password": "WrongPassword123"
+}
+### Kiểm thử đăng nhập sai mật khẩu
+POST http://localhost:8080/api/auth/login
+Content-Type: application/json
+
+{
+    "email": "an.nguyen01@gmail.com",
+    "password": "WrongPassword123"
+}
+
+### Test truy cập danh sách sản phẩm khi chưa đăng nhập
+GET http://localhost:8080/api/products
+
+### Test API khi chưa đăng nhập
+GET http://localhost:8080/api/products
+
+### Login để lấy JWT
+POST http://localhost:8080/api/auth/login
+Content-Type: application/json
+
+{
+    "email": "an.nguyen01@gmail.com",
+    "password": "An123456"
+}
+
+
+@token = eyJhbGciOiJIUzM4NCJ9.eyJzdWIiOiJhbi5uZ3V5ZW4wMUBnbWFpbC5jb20iLCJ1c2VySWQiOjEsInJvbGUiOiJVU0VSIiwiaWF0IjoxNzkzMzc1MjM2LCJleHAiOjE3OTM0NjE2MzZ9.tqXcF3tafsgvQxK1h9V7xwOQzRZQKzNA9Fw-xKPDqbLbEq7JT2djwENKZmZDmQyQ
+
+### Test API khi đã đăng nhập
+GET http://localhost:8080/api/products
+Authorization: Bearer {{token}}
+
+
+### Kiểm tra truy cập API khi đã đăng nhập
+GET http://localhost:8080/api/products
+Authorization: Bearer {{token}}
+
+### Test truy cập API bằng JWT giả
+GET http://localhost:8080/api/products
+Authorization: Bearer fake.jwt.token123
