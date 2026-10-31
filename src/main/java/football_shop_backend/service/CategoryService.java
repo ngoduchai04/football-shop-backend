@@ -19,14 +19,32 @@ public class CategoryService {
     public List<Category> getAllCategories() {
         return categoryRepository.findAll();
     }
+
     public Category createCategory(Category category) {
-    return categoryRepository.save(category);
-}
+        return categoryRepository.save(category);
+    }
+
     public boolean updateCategory(Integer categoryId, Category category) {
-    return categoryRepository.update(categoryId, category);
-}
+        boolean updated = categoryRepository.update(categoryId, category);
+
+        if (!updated) {
+            throw new ResourceNotFoundException(
+                "Danh mục không tồn tại"
+            );
+        }
+
+        return true;
+    }
 
     public boolean deleteCategory(Integer categoryId) {
-    return categoryRepository.delete(categoryId);
-}
+        boolean deleted = categoryRepository.delete(categoryId);
+
+        if (!deleted) {
+            throw new ResourceNotFoundException(
+                "Danh mục không tồn tại"
+            );
+        }
+
+        return true;
+    }
 }

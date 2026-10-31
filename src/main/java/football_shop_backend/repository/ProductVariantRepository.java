@@ -136,5 +136,27 @@ public class ProductVariantRepository {
         return rowsAffected > 0;
     }
 
+    // Trừ tồn kho an toàn khi đặt hàng
+    public boolean decreaseStock(
+            Integer variantId,
+            Integer quantity) {
+
+        String sql = """
+            UPDATE dbo.ProductVariants
+            SET StockQuantity = StockQuantity - ?
+            WHERE VariantId = ?
+              AND StockQuantity >= ?
+            """;
+
+        int rowsAffected = jdbcTemplate.update(
+            sql,
+            quantity,
+            variantId,
+            quantity
+        );
+
+        return rowsAffected > 0;
+    }
+
 
 }

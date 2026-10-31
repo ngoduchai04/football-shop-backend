@@ -1,10 +1,10 @@
+
 package football_shop_backend.service;
 
 import football_shop_backend.entity.ProductVariant;
 import football_shop_backend.repository.ProductVariantRepository;
 import java.util.List;
 import org.springframework.dao.DuplicateKeyException;
-
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -26,20 +26,20 @@ public class ProductVariantService {
     }
 
     // Tạo biến thể sản phẩm
-public ProductVariant createVariant(ProductVariant variant) {
+    public ProductVariant createVariant(ProductVariant variant) {
 
-    try {
-        return productVariantRepository.save(variant);
+        try {
+            return productVariantRepository.save(variant);
 
-    } catch (DuplicateKeyException exception) {
+        } catch (DuplicateKeyException exception) {
 
-        throw new ResponseStatusException(
-                HttpStatus.CONFLICT,
-                "Size hoặc SKU đã tồn tại",
-                exception
-        );
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Size hoặc SKU đã tồn tại",
+                    exception
+            );
+        }
     }
-}
 
     // Cập nhật thông tin biến thể sản phẩm
     public void updateVariant(
@@ -56,8 +56,7 @@ public ProductVariant createVariant(ProductVariant variant) {
             );
 
             if (!updated) {
-                throw new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
+                throw new ResourceNotFoundException(
                         "Không tìm thấy biến thể sản phẩm"
                 );
             }
@@ -71,31 +70,29 @@ public ProductVariant createVariant(ProductVariant variant) {
         }
     }
 
-
     // Cập nhật số lượng tồn kho
-public void updateStock(Integer variantId, Integer stockQuantity) {
+    public void updateStock(Integer variantId, Integer stockQuantity) {
 
-    // Không cho phép số lượng tồn kho âm
-    if (stockQuantity == null || stockQuantity < 0) {
-        throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "Số lượng tồn kho không hợp lệ"
+        // Không cho phép số lượng tồn kho âm
+        if (stockQuantity == null || stockQuantity < 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Số lượng tồn kho không hợp lệ"
+            );
+        }
+
+        // Kiểm tra biến thể có tồn tại và cập nhật tồn kho
+        boolean updated = productVariantRepository.updateStock(
+                variantId,
+                stockQuantity
         );
-    }
 
-    // Kiểm tra biến thể có tồn tại và cập nhật tồn kho
-    boolean updated = productVariantRepository.updateStock(
-            variantId,
-            stockQuantity
-    );
-
-    if (!updated) {
-        throw new ResponseStatusException(
-                HttpStatus.NOT_FOUND,
-                "Không tìm thấy biến thể sản phẩm"
-        );
+        if (!updated) {
+            throw new ResourceNotFoundException(
+                    "Không tìm thấy biến thể sản phẩm"
+            );
+        }
     }
-}
 
     // Xóa biến thể sản phẩm
     public void deleteVariant(Integer productId, Integer variantId) {
@@ -106,11 +103,9 @@ public void updateStock(Integer variantId, Integer stockQuantity) {
         );
 
         if (!deleted) {
-            throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND,
+            throw new ResourceNotFoundException(
                     "Không tìm thấy biến thể sản phẩm"
             );
         }
     }
-
 }

@@ -43,12 +43,14 @@ public class SecurityConfig {
             )
 
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers(
-                    "/api/auth/register",
-                    "/api/auth/login"
-                ).permitAll()
-                .anyRequest().authenticated()
-            )
+    .requestMatchers(
+        "/api/auth/register",
+        "/api/auth/login",
+        "/error"
+    ).permitAll()
+    .requestMatchers("/api/admin/**").hasRole("ADMIN")
+    .anyRequest().authenticated()
+)
 
             .exceptionHandling(exception -> exception
                 .authenticationEntryPoint(

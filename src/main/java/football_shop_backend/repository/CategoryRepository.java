@@ -46,7 +46,7 @@ public Category save(Category category) {
             """;
 
     GeneratedKeyHolder keyHolder = new GeneratedKeyHolder();
-            new org.springframework.jdbc.support.GeneratedKeyHolder();
+            
 
     jdbcTemplate.update(connection -> {
     java.sql.PreparedStatement ps = connection.prepareStatement(
