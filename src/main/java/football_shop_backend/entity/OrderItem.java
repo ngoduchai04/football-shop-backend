@@ -12,6 +12,7 @@ public class OrderItem {
     private String productName;
     private String sku;
     private String size;
+    private String imageUrl;
 
     private BigDecimal unitPrice;
     private Integer quantity;
@@ -63,6 +64,15 @@ public class OrderItem {
 
     public void setSize(String size) {
         this.size = size;
+    }
+
+    // Ảnh sản phẩm tại thời điểm đặt hàng
+    public String getImageUrl() {
+        return imageUrl;
+    }
+
+    public void setImageUrl(String imageUrl) {
+        this.imageUrl = imageUrl;
     }
 
     public BigDecimal getUnitPrice() {

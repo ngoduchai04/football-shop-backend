@@ -2,6 +2,7 @@
 package football_shop_backend.repository;
 
 import football_shop_backend.entity.OrderItem;
+
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
@@ -13,36 +14,86 @@ public class OrderItemRepository {
 
     private final JdbcTemplate jdbcTemplate;
 
-    public OrderItemRepository(JdbcTemplate jdbcTemplate) {
+    public OrderItemRepository(
+            JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    private final RowMapper<OrderItem> orderItemRowMapper = (rs, rowNum) -> {
-        OrderItem item = new OrderItem();
+    // ======================================
+    // ÁNH XẠ ROW SQL -> ORDER ITEM
+    // ======================================
 
-        item.setOrderItemId(rs.getInt("OrderItemId"));
-        item.setOrderId(rs.getInt("OrderId"));
+    private final RowMapper<OrderItem> orderItemRowMapper =
+        (rs, rowNum) -> {
 
-        int variantId = rs.getInt("VariantId");
-        item.setVariantId(rs.wasNull() ? null : variantId);
+            OrderItem item = new OrderItem();
 
-        item.setProductName(rs.getString("ProductName"));
-        item.setSku(rs.getString("SKU"));
-        item.setSize(rs.getString("Size"));
+            item.setOrderItemId(
+                rs.getInt("OrderItemId")
+            );
 
-        item.setUnitPrice(rs.getBigDecimal("UnitPrice"));
-        item.setQuantity(rs.getInt("Quantity"));
-        item.setSubtotal(rs.getBigDecimal("Subtotal"));
+            item.setOrderId(
+                rs.getInt("OrderId")
+            );
 
-        return item;
-    };
+            int variantId = rs.getInt("VariantId");
 
-    // Lấy danh sách sản phẩm trong một đơn hàng
-    public List<OrderItem> findByOrderId(Integer orderId) {
+            item.setVariantId(
+                rs.wasNull() ? null : variantId
+            );
+
+            item.setProductName(
+                rs.getString("ProductName")
+            );
+
+            item.setSku(
+                rs.getString("SKU")
+            );
+
+            item.setSize(
+                rs.getString("Size")
+            );
+
+            // Ảnh đã lưu tại thời điểm mua hàng
+            item.setImageUrl(
+                rs.getString("ImageUrl")
+            );
+
+            item.setUnitPrice(
+                rs.getBigDecimal("UnitPrice")
+            );
+
+            item.setQuantity(
+                rs.getInt("Quantity")
+            );
+
+            item.setSubtotal(
+                rs.getBigDecimal("Subtotal")
+            );
+
+            return item;
+        };
+
+    // ======================================
+    // LẤY SẢN PHẨM TRONG MỘT ĐƠN HÀNG
+    // ======================================
+
+    public List<OrderItem> findByOrderId(
+            Integer orderId) {
 
         String sql = """
-            SELECT *
-            FROM OrderItems
+            SELECT
+                OrderItemId,
+                OrderId,
+                VariantId,
+                ProductName,
+                SKU,
+                Size,
+                ImageUrl,
+                UnitPrice,
+                Quantity,
+                Subtotal
+            FROM dbo.OrderItems
             WHERE OrderId = ?
             ORDER BY OrderItemId ASC
             """;
@@ -54,36 +105,42 @@ public class OrderItemRepository {
         );
     }
 
-    // Thêm sản phẩm vào đơn hàng
+    // ======================================
+    // LƯU SẢN PHẨM VÀ ẢNH VÀO ĐƠN HÀNG
+    // ======================================
+
     public OrderItem save(OrderItem item) {
 
         String sql = """
-            INSERT INTO OrderItems (
+            INSERT INTO dbo.OrderItems (
                 OrderId,
                 VariantId,
                 ProductName,
                 SKU,
                 Size,
+                ImageUrl,
                 UnitPrice,
                 Quantity,
                 Subtotal
             )
             OUTPUT INSERTED.OrderItemId
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """;
 
-        Integer orderItemId = jdbcTemplate.queryForObject(
-            sql,
-            Integer.class,
-            item.getOrderId(),
-            item.getVariantId(),
-            item.getProductName(),
-            item.getSku(),
-            item.getSize(),
-            item.getUnitPrice(),
-            item.getQuantity(),
-            item.getSubtotal()
-        );
+        Integer orderItemId =
+            jdbcTemplate.queryForObject(
+                sql,
+                Integer.class,
+                item.getOrderId(),
+                item.getVariantId(),
+                item.getProductName(),
+                item.getSku(),
+                item.getSize(),
+                item.getImageUrl(),
+                item.getUnitPrice(),
+                item.getQuantity(),
+                item.getSubtotal()
+            );
 
         item.setOrderItemId(orderItemId);
 

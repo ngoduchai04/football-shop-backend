@@ -3,24 +3,30 @@ package football_shop_backend.service;
 
 import football_shop_backend.dto.CreateOrderRequest;
 import football_shop_backend.dto.CartItemResponse;
+import football_shop_backend.dto.OrderDetailResponse;
+
 import football_shop_backend.entity.Cart;
 import football_shop_backend.entity.Order;
 import football_shop_backend.entity.OrderItem;
+
 import football_shop_backend.repository.CartRepository;
 import football_shop_backend.repository.CartItemRepository;
 import football_shop_backend.repository.OrderRepository;
 import football_shop_backend.repository.OrderItemRepository;
 import football_shop_backend.repository.ProductVariantRepository;
-import football_shop_backend.dto.OrderDetailResponse;
-
 
 import java.math.BigDecimal;
+import java.util.HashSet;
 import java.util.List;
-import java.util.UUID;
+import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class OrderService {
@@ -31,6 +37,7 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
     private final ProductVariantRepository productVariantRepository;
+    private final JdbcTemplate jdbcTemplate;
 
     public OrderService(
             CartService cartService,
@@ -38,7 +45,8 @@ public class OrderService {
             CartItemRepository cartItemRepository,
             OrderRepository orderRepository,
             OrderItemRepository orderItemRepository,
-            ProductVariantRepository productVariantRepository) {
+            ProductVariantRepository productVariantRepository,
+            JdbcTemplate jdbcTemplate) {
 
         this.cartService = cartService;
         this.cartRepository = cartRepository;
@@ -46,20 +54,56 @@ public class OrderService {
         this.orderRepository = orderRepository;
         this.orderItemRepository = orderItemRepository;
         this.productVariantRepository = productVariantRepository;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
-    // Tạo đơn hàng từ giỏ hàng
+    // ======================================
+    // 1. LẤY ẢNH SẢN PHẨM THEO VARIANT ID
+    // ======================================
+
+    private String findProductImageByVariantId(
+            Integer variantId) {
+
+        if (variantId == null) {
+            return null;
+        }
+
+        List<String> imageUrls = jdbcTemplate.query(
+            """
+            SELECT p.ImageUrl
+            FROM dbo.ProductVariants AS pv
+            INNER JOIN dbo.Products AS p
+                ON p.ProductId = pv.ProductId
+            WHERE pv.VariantId = ?
+            """,
+            (rs, rowNum) -> rs.getString("ImageUrl"),
+            variantId
+        );
+
+        if (imageUrls.isEmpty()) {
+            return null;
+        }
+
+        return imageUrls.get(0);
+    }
+
+    // ======================================
+    // 2. TẠO ĐƠN HÀNG COD
+    // ======================================
+
     @Transactional
     public Order createOrder(
             Integer userId,
             CreateOrderRequest request) {
 
-        // 1. Lấy giỏ hàng của người dùng
-        Cart cart = cartRepository.findByUserId(userId)
-    .orElseThrow(() ->
-        new ResourceNotFoundException("Giỏ hàng không tồn tại")
-    );
-        // 2. Lấy danh sách sản phẩm trong giỏ hàng
+        Cart cart = cartRepository
+            .findByUserId(userId)
+            .orElseThrow(() ->
+                new ResourceNotFoundException(
+                    "Giỏ hàng không tồn tại"
+                )
+            );
+
         List<CartItemResponse> cartItems =
             cartService.getCartItems(userId);
 
@@ -69,106 +113,205 @@ public class OrderService {
             );
         }
 
-        // 3. Tính tổng tiền đơn hàng
-        BigDecimal totalAmount = BigDecimal.ZERO;
+        BigDecimal totalAmount =
+            BigDecimal.ZERO;
 
         for (CartItemResponse item : cartItems) {
-            BigDecimal subtotal = item.getPrice()
-                .multiply(BigDecimal.valueOf(item.getQuantity()));
 
-            totalAmount = totalAmount.add(subtotal);
+            BigDecimal subtotal =
+                item.getPrice().multiply(
+                    BigDecimal.valueOf(
+                        item.getQuantity()
+                    )
+                );
+
+            totalAmount =
+                totalAmount.add(subtotal);
         }
 
-        // 4. Kiểm tra phương thức thanh toán
-        String paymentMethod = request.getPaymentMethod();
+        String paymentMethod =
+            request.getPaymentMethod();
 
-        if (paymentMethod == null || paymentMethod.isBlank()) {
+        if (paymentMethod == null
+                || paymentMethod.isBlank()) {
             paymentMethod = "COD";
         }
 
-        if (!paymentMethod.equals("COD")) {
+        if (!"COD".equals(paymentMethod)) {
             throw new IllegalArgumentException(
-                "Hiện tại chỉ hỗ trợ thanh toán khi nhận hàng (COD)"
+                "Hiện tại chỉ hỗ trợ COD"
             );
         }
 
-        // 5. Tạo thông tin đơn hàng
         Order order = new Order();
 
         order.setUserId(userId);
+
         order.setOrderCode(
-            "FS-" + UUID.randomUUID().toString()
-                .replace("-", "").substring(0, 12).toUpperCase()
+            "FS-" + UUID.randomUUID()
+                .toString()
+                .replace("-", "")
+                .substring(0, 12)
+                .toUpperCase()
         );
 
-        order.setRecipientName(request.getRecipientName());
-        order.setPhone(request.getPhone());
-        order.setShippingAddress(request.getShippingAddress());
-        order.setNote(request.getNote());
+        order.setRecipientName(
+            request.getRecipientName()
+        );
 
-        order.setTotalAmount(totalAmount);
+        order.setPhone(
+            request.getPhone()
+        );
+
+        order.setShippingAddress(
+            request.getShippingAddress()
+        );
+
+        order.setNote(
+            request.getNote()
+        );
+
+        order.setTotalAmount(
+            totalAmount
+        );
+
         order.setOrderStatus("PENDING");
         order.setPaymentMethod(paymentMethod);
         order.setPaymentStatus("UNPAID");
 
-        // 6. Lưu đơn hàng vào database
         order = orderRepository.save(order);
 
-        // 7. Lưu từng sản phẩm và trừ tồn kho
+        // ==================================
+        // LƯU CHI TIẾT VÀ TRỪ TỒN KHO
+        // ==================================
+
         for (CartItemResponse cartItem : cartItems) {
 
-            boolean stockUpdated =
-                productVariantRepository.decreaseStock(
-                    cartItem.getVariantId(),
-                    cartItem.getQuantity()
+            // Ảnh lấy từ sản phẩm tại thời điểm
+            // tạo đơn hàng, không phụ thuộc
+            // các thay đổi về sau.
+            String imageUrl =
+                findProductImageByVariantId(
+                    cartItem.getVariantId()
                 );
+
+            boolean stockUpdated =
+                productVariantRepository
+                    .decreaseStock(
+                        cartItem.getVariantId(),
+                        cartItem.getQuantity()
+                    );
 
             if (!stockUpdated) {
                 throw new IllegalArgumentException(
-                    "Sản phẩm " + cartItem.getProductName()
-                    + " không đủ tồn kho"
+                    "Sản phẩm "
+                        + cartItem.getProductName()
+                        + " không đủ tồn kho"
                 );
             }
 
-            OrderItem orderItem = new OrderItem();
+            OrderItem orderItem =
+                new OrderItem();
 
-            orderItem.setOrderId(order.getOrderId());
-            orderItem.setVariantId(cartItem.getVariantId());
+            orderItem.setOrderId(
+                order.getOrderId()
+            );
 
-            orderItem.setProductName(cartItem.getProductName());
-            orderItem.setSku(cartItem.getSku());
-            orderItem.setSize(cartItem.getSize());
+            orderItem.setVariantId(
+                cartItem.getVariantId()
+            );
 
-            orderItem.setUnitPrice(cartItem.getPrice());
-            orderItem.setQuantity(cartItem.getQuantity());
+            orderItem.setProductName(
+                cartItem.getProductName()
+            );
 
-            BigDecimal subtotal = cartItem.getPrice()
-                .multiply(BigDecimal.valueOf(cartItem.getQuantity()));
+            orderItem.setSku(
+                cartItem.getSku()
+            );
+
+            orderItem.setSize(
+                cartItem.getSize()
+            );
+
+            // LƯU ẢNH SNAPSHOT
+            orderItem.setImageUrl(
+                imageUrl
+            );
+
+            orderItem.setUnitPrice(
+                cartItem.getPrice()
+            );
+
+            orderItem.setQuantity(
+                cartItem.getQuantity()
+            );
+
+            BigDecimal subtotal =
+                cartItem.getPrice().multiply(
+                    BigDecimal.valueOf(
+                        cartItem.getQuantity()
+                    )
+                );
 
             orderItem.setSubtotal(subtotal);
 
-            orderItemRepository.save(orderItem);
+            orderItemRepository.save(
+                orderItem
+            );
         }
 
-        // 8. Xóa giỏ hàng sau khi đặt hàng thành công
-        cartItemRepository.clearCart(cart.getCartId());
+        // Xóa giỏ sau khi lưu đơn thành công.
+        cartItemRepository.clearCart(
+            cart.getCartId()
+        );
 
         return order;
     }
-    
-    // Lấy lịch sử đơn hàng của người dùng
-    public List<Order> getOrderHistory(Integer userId) {
 
-        return orderRepository.findByUserId(userId);
+    // ======================================
+    // 3. LẤY LỊCH SỬ ĐƠN CHƯA BỊ ẨN
+    // ======================================
+
+    public List<Order> getOrderHistory(
+            Integer userId) {
+
+        List<Order> orders =
+            orderRepository.findByUserId(userId);
+
+        List<Integer> visibleIds =
+            jdbcTemplate.queryForList(
+                """
+                SELECT OrderId
+                FROM dbo.Orders
+                WHERE UserId = ?
+                  AND IsHiddenByCustomer = 0
+                """,
+                Integer.class,
+                userId
+            );
+
+        Set<Integer> visibleIdSet =
+            new HashSet<>(visibleIds);
+
+        return orders.stream()
+            .filter(order ->
+                visibleIdSet.contains(
+                    order.getOrderId()
+                )
+            )
+            .toList();
     }
 
-    // Xem chi tiết đơn hàng
+    // ======================================
+    // 4. XEM CHI TIẾT ĐƠN HÀNG
+    // ======================================
+
     public OrderDetailResponse getOrderDetail(
             Integer userId,
             Integer orderId) {
 
-        // Tìm đơn hàng theo ID
-        Order order = orderRepository.findById(orderId);
+        Order order =
+            orderRepository.findById(orderId);
 
         if (order == null) {
             throw new ResourceNotFoundException(
@@ -176,30 +319,244 @@ public class OrderService {
             );
         }
 
-        // Kiểm tra quyền sở hữu đơn hàng
-        if (!order.getUserId().equals(userId)) {
-            throw new IllegalArgumentException(
-                "Bạn không có quyền xem đơn hàng này"
+        if (!Objects.equals(
+                order.getUserId(),
+                userId)) {
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Không tìm thấy đơn hàng"
             );
         }
 
-        // Lấy danh sách sản phẩm trong đơn hàng
         List<OrderItem> items =
-            orderItemRepository.findByOrderId(orderId);
+            orderItemRepository.findByOrderId(
+                orderId
+            );
 
-        return new OrderDetailResponse(order, items);
+        return new OrderDetailResponse(
+            order,
+            items
+        );
     }
 
-    // ADMIN: Lấy danh sách tất cả đơn hàng
+    // ======================================
+    // 5. KHÓA ĐƠN HÀNG KHI CẬP NHẬT
+    // ======================================
+
+    private record LockedOrder(
+        Integer userId,
+        String status
+    ) {}
+
+    private LockedOrder lockOrder(
+            Integer orderId) {
+
+        List<LockedOrder> results =
+            jdbcTemplate.query(
+                """
+                SELECT UserId, OrderStatus
+                FROM dbo.Orders WITH (UPDLOCK, HOLDLOCK)
+                WHERE OrderId = ?
+                """,
+                (rs, rowNum) ->
+                    new LockedOrder(
+                        rs.getInt("UserId"),
+                        rs.getString("OrderStatus")
+                    ),
+                orderId
+            );
+
+        if (results.isEmpty()) {
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Đơn hàng không tồn tại"
+            );
+        }
+
+        return results.get(0);
+    }
+
+    // ======================================
+    // 6. HOÀN TỒN KHO KHI HỦY ĐƠN
+    // ======================================
+
+    private void restoreStockForOrder(
+            Integer orderId) {
+
+        List<OrderItem> items =
+            orderItemRepository.findByOrderId(
+                orderId
+            );
+
+        for (OrderItem item : items) {
+
+            Integer variantId =
+                item.getVariantId();
+
+            // Lịch sử áo đấu cũ đã mất biến thể.
+            if (variantId == null) {
+                continue;
+            }
+
+            int quantity =
+                item.getQuantity();
+
+            if (quantity <= 0) {
+                throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Số lượng trong đơn không hợp lệ"
+                );
+            }
+
+            int rowsUpdated =
+                jdbcTemplate.update(
+                    """
+                    UPDATE dbo.ProductVariants
+                    SET StockQuantity =
+                        StockQuantity + ?
+                    WHERE VariantId = ?
+                    """,
+                    quantity,
+                    variantId
+                );
+
+            if (rowsUpdated != 1) {
+                throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Không thể hoàn tồn kho"
+                );
+            }
+        }
+    }
+
+    // ======================================
+    // 7. KHÁCH HÀNG HỦY ĐƠN
+    // ======================================
+
+    @Transactional
+    public void cancelOrder(
+            Integer userId,
+            Integer orderId) {
+
+        LockedOrder locked =
+            lockOrder(orderId);
+
+        if (!Objects.equals(
+                locked.userId(),
+                userId)) {
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Không tìm thấy đơn hàng"
+            );
+        }
+
+        if (!"PENDING".equalsIgnoreCase(
+                locked.status())) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Chỉ có thể hủy đơn chờ xác nhận"
+            );
+        }
+
+        int rowsUpdated =
+            jdbcTemplate.update(
+                """
+                UPDATE dbo.Orders
+                SET OrderStatus = 'CANCELLED',
+                    UpdatedAt = SYSDATETIME()
+                WHERE OrderId = ?
+                  AND UserId = ?
+                  AND OrderStatus = 'PENDING'
+                """,
+                orderId,
+                userId
+            );
+
+        if (rowsUpdated != 1) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Trạng thái đơn đã thay đổi"
+            );
+        }
+
+        restoreStockForOrder(orderId);
+    }
+
+    // ======================================
+    // 8. ẨN ĐƠN KHỎI LỊCH SỬ KHÁCH
+    // ======================================
+
+    @Transactional
+    public void hideOrder(
+            Integer userId,
+            Integer orderId) {
+
+        LockedOrder locked =
+            lockOrder(orderId);
+
+        if (!Objects.equals(
+                locked.userId(),
+                userId)) {
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Không tìm thấy đơn hàng"
+            );
+        }
+
+        String status =
+            locked.status();
+
+        boolean canHide =
+            "CANCELLED".equalsIgnoreCase(status)
+            || "COMPLETED".equalsIgnoreCase(status)
+            || "DELIVERED".equalsIgnoreCase(status);
+
+        if (!canHide) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Chỉ có thể ẩn đơn đã kết thúc"
+            );
+        }
+
+        int rowsUpdated =
+            jdbcTemplate.update(
+                """
+                UPDATE dbo.Orders
+                SET IsHiddenByCustomer = 1,
+                    UpdatedAt = SYSDATETIME()
+                WHERE OrderId = ?
+                  AND UserId = ?
+                  AND IsHiddenByCustomer = 0
+                """,
+                orderId,
+                userId
+            );
+
+        if (rowsUpdated != 1) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Đơn đã được ẩn"
+            );
+        }
+    }
+
+    // ======================================
+    // 9. ADMIN: XEM TẤT CẢ ĐƠN
+    // ======================================
+
     public List<Order> getAllOrders() {
         return orderRepository.findAll();
     }
 
-    // ADMIN: Xem chi tiết bất kỳ đơn hàng nào
-    public OrderDetailResponse getAdminOrderDetail(Integer orderId) {
+    // ======================================
+    // 10. ADMIN: XEM CHI TIẾT ĐƠN
+    // ======================================
 
-        // 1. Tìm đơn hàng theo ID
-        Order order = orderRepository.findById(orderId);
+    public OrderDetailResponse getAdminOrderDetail(
+            Integer orderId) {
+
+        Order order =
+            orderRepository.findById(orderId);
 
         if (order == null) {
             throw new ResourceNotFoundException(
@@ -207,55 +564,121 @@ public class OrderService {
             );
         }
 
-        // 2. Lấy danh sách sản phẩm trong đơn hàng
         List<OrderItem> items =
-            orderItemRepository.findByOrderId(orderId);
+            orderItemRepository.findByOrderId(
+                orderId
+            );
 
-        // 3. Trả về thông tin chi tiết
-        return new OrderDetailResponse(order, items);
+        return new OrderDetailResponse(
+            order,
+            items
+        );
     }
 
-    // ADMIN: Cập nhật trạng thái đơn hàng
-    public void updateOrderStatus(Integer orderId, String status) {
+    // ======================================
+    // 11. ADMIN: CẬP NHẬT TRẠNG THÁI
+    // ======================================
 
-        // 1. Kiểm tra đơn hàng có tồn tại không
-        Order order = orderRepository.findById(orderId);
+    @Transactional
+    public void updateOrderStatus(
+            Integer orderId,
+            String status) {
 
-        if (order == null) {
-            throw new ResourceNotFoundException(
-                "Đơn hàng không tồn tại"
+        if (status == null || status.isBlank()) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Trạng thái không hợp lệ"
             );
         }
 
-        // 2. Danh sách trạng thái hợp lệ
-        Set<String> validStatuses = Set.of(
-            "PENDING",
-            "CONFIRMED",
-            "SHIPPING",
-            "COMPLETED",
-            "CANCELLED"
-        );
+        String normalizedStatus =
+            status.trim().toUpperCase();
 
-        // 3. Chuẩn hóa trạng thái
-        String normalizedStatus = status.toUpperCase().trim();
+        Set<String> validStatuses =
+            Set.of(
+                "PENDING",
+                "CONFIRMED",
+                "SHIPPING",
+                "COMPLETED",
+                "CANCELLED"
+            );
 
-        // 4. Kiểm tra trạng thái hợp lệ
-        if (!validStatuses.contains(normalizedStatus)) {
-            throw new IllegalArgumentException(
-                "Trạng thái đơn hàng không hợp lệ"
+        if (!validStatuses.contains(
+                normalizedStatus)) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Trạng thái không hợp lệ"
             );
         }
 
-        // 5. Cập nhật trạng thái
-        boolean updated = orderRepository.updateOrderStatus(
-            orderId,
-            normalizedStatus
-        );
+        LockedOrder locked =
+            lockOrder(orderId);
 
-        if (!updated) {
-            throw new IllegalArgumentException(
-                "Không thể cập nhật trạng thái đơn hàng"
+        String currentStatus =
+            locked.status();
+
+        if (normalizedStatus.equalsIgnoreCase(
+                currentStatus)) {
+            return;
+        }
+
+        if ("CANCELLED".equalsIgnoreCase(
+                currentStatus)
+                || "COMPLETED".equalsIgnoreCase(
+                    currentStatus)) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Không thể thay đổi đơn đã kết thúc"
             );
+        }
+
+        if ("PENDING".equals(normalizedStatus)) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Không thể đưa đơn về chờ xác nhận"
+            );
+        }
+
+        if ("CANCELLED".equals(normalizedStatus)) {
+
+            boolean canCancel =
+                "PENDING".equalsIgnoreCase(
+                    currentStatus)
+                || "CONFIRMED".equalsIgnoreCase(
+                    currentStatus);
+
+            if (!canCancel) {
+                throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Không thể hủy đơn đang giao"
+                );
+            }
+        }
+
+        int rowsUpdated =
+            jdbcTemplate.update(
+                """
+                UPDATE dbo.Orders
+                SET OrderStatus = ?,
+                    UpdatedAt = SYSDATETIME()
+                WHERE OrderId = ?
+                  AND OrderStatus = ?
+                """,
+                normalizedStatus,
+                orderId,
+                currentStatus
+            );
+
+        if (rowsUpdated != 1) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Trạng thái đơn đã thay đổi"
+            );
+        }
+
+        if ("CANCELLED".equals(
+                normalizedStatus)) {
+            restoreStockForOrder(orderId);
         }
     }
 }
