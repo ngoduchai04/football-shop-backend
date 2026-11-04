@@ -48,30 +48,23 @@ public class SecurityConfig {
             HttpSecurity http) throws Exception {
 
         http
-            // Cho phép React kết nối Backend
             .cors(cors -> cors.configurationSource(
                 corsConfigurationSource()
             ))
 
-            // REST API dùng JWT
             .csrf(csrf -> csrf.disable())
 
-            // Không sử dụng HTTP Session
             .sessionManagement(session -> session
                 .sessionCreationPolicy(
                     SessionCreationPolicy.STATELESS
                 )
             )
 
-            // ==================================
-            // PHÂN QUYỀN API
-            // ==================================
-
             .authorizeHttpRequests(auth -> auth
 
-                // ----------------------------------
-                // 1. AUTHENTICATION CÔNG KHAI
-                // ----------------------------------
+                // ==================================
+                // 1. ĐĂNG KÝ, ĐĂNG NHẬP CÔNG KHAI
+                // ==================================
 
                 .requestMatchers(
                     "/api/auth/register",
@@ -79,36 +72,46 @@ public class SecurityConfig {
                     "/error"
                 ).permitAll()
 
-                // ----------------------------------
-                // 2. API ADMIN
-                // ----------------------------------
+                // ==================================
+                // 2. CHO PHÉP KHÁCH XEM ẢNH
+                // ==================================
+
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/api/uploads/images/**"
+                ).permitAll()
+
+                // ==================================
+                // 3. API ADMIN - CHỈ ADMIN
+                // ==================================
 
                 .requestMatchers("/api/admin/**")
                     .hasRole("ADMIN")
 
-                // ----------------------------------
-                // 3. XEM SẢN PHẨM CÔNG KHAI
-                // ----------------------------------
+                // ==================================
+                // 4. XEM SẢN PHẨM VÀ THƯ VIỆN ẢNH
+                // ==================================
 
                 .requestMatchers(
                     HttpMethod.GET,
                     "/api/products",
                     "/api/products/*",
-                    "/api/products/*/variants"
+                    "/api/products/*/variants",
+                    "/api/products/*/images"
                 ).permitAll()
 
-                // ----------------------------------
-                // 4. XEM DANH MỤC CÔNG KHAI
-                // ----------------------------------
+                // ==================================
+                // 5. XEM DANH MỤC CÔNG KHAI
+                // ==================================
 
                 .requestMatchers(
                     HttpMethod.GET,
                     "/api/categories"
                 ).permitAll()
 
-                // ----------------------------------
-                // 5. CHỈ ADMIN ĐƯỢC THÊM SẢN PHẨM
-                // ----------------------------------
+                // ==================================
+                // 6. ADMIN THÊM SẢN PHẨM
+                // ==================================
 
                 .requestMatchers(
                     HttpMethod.POST,
@@ -116,9 +119,9 @@ public class SecurityConfig {
                     "/api/products/**"
                 ).hasRole("ADMIN")
 
-                // ----------------------------------
-                // 6. CHỈ ADMIN ĐƯỢC SỬA SẢN PHẨM
-                // ----------------------------------
+                // ==================================
+                // 7. ADMIN SỬA SẢN PHẨM
+                // ==================================
 
                 .requestMatchers(
                     HttpMethod.PUT,
@@ -130,18 +133,18 @@ public class SecurityConfig {
                     "/api/products/**"
                 ).hasRole("ADMIN")
 
-                // ----------------------------------
-                // 7. CHỈ ADMIN ĐƯỢC XÓA SẢN PHẨM
-                // ----------------------------------
+                // ==================================
+                // 8. ADMIN XÓA SẢN PHẨM
+                // ==================================
 
                 .requestMatchers(
                     HttpMethod.DELETE,
                     "/api/products/**"
                 ).hasRole("ADMIN")
 
-                // ----------------------------------
-                // 8. CHỈ ADMIN QUẢN LÝ DANH MỤC
-                // ----------------------------------
+                // ==================================
+                // 9. ADMIN QUẢN LÝ DANH MỤC
+                // ==================================
 
                 .requestMatchers(
                     HttpMethod.POST,
@@ -164,9 +167,9 @@ public class SecurityConfig {
                     "/api/categories/**"
                 ).hasRole("ADMIN")
 
-                // ----------------------------------
-                // 9. CHỈ ADMIN QUẢN LÝ BIẾN THỂ
-                // ----------------------------------
+                // ==================================
+                // 10. ADMIN QUẢN LÝ SIZE, TỒN KHO
+                // ==================================
 
                 .requestMatchers(
                     HttpMethod.POST,
@@ -189,16 +192,12 @@ public class SecurityConfig {
                     "/api/variants/**"
                 ).hasRole("ADMIN")
 
-                // ----------------------------------
-                // 10. CÁC API CÒN LẠI PHẢI ĐĂNG NHẬP
-                // ----------------------------------
+                // ==================================
+                // 11. API CÒN LẠI PHẢI ĐĂNG NHẬP
+                // ==================================
 
                 .anyRequest().authenticated()
             )
-
-            // ==================================
-            // XỬ LÝ LỖI AUTHENTICATION
-            // ==================================
 
             .exceptionHandling(exception -> exception
                 .authenticationEntryPoint(
@@ -207,10 +206,6 @@ public class SecurityConfig {
                     )
                 )
             )
-
-            // ==================================
-            // JWT AUTHENTICATION FILTER
-            // ==================================
 
             .addFilterBefore(
                 jwtAuthenticationFilter,
@@ -221,7 +216,7 @@ public class SecurityConfig {
     }
 
     // ==========================================
-    // 3. CẤU HÌNH CORS CHO REACT
+    // 3. CORS CHO REACT
     // ==========================================
 
     @Bean

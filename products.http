@@ -88,7 +88,7 @@ Content-Type: application/json
 
 {
     "email": "admin@footballshop.com",
-    "password": "YOUR_ADMIN_PASSWORD"
+    "password": "Admin@123456"
 }
 
 
@@ -492,3 +492,27 @@ Authorization: Bearer {{adminToken}}
 # 52. USER - Không được xem danh sách người dùng ADMIN
 GET {{baseUrl}}/api/admin/users
 Authorization: Bearer {{userToken}}
+
+
+@adminToken = eyJhbGciOiJIUzM4NCJ9.eyJzdWIiOiJhZG1pbkBmb290YmFsbHNob3AuY29tIiwidXNlcklkIjoyLCJyb2xlIjoiQURNSU4iLCJpYXQiOjE3OTM3ODY1MDMsImV4cCI6MTc5Mzg3MjkwM30.SbuG1_Wm0GEgMYk8BoC3_BKcTUwlhZSqgltmW-oT4boNIoatOAx3HFlTr3rZoSWq
+### ADMIN UPLOAD ẢNH
+POST http://localhost:8080/api/admin/uploads/images
+Authorization: Bearer {{adminToken}}
+Content-Type: multipart/form-data; boundary=FootballVintageBoundary
+
+--FootballVintageBoundary
+Content-Disposition: form-data; name="file"; filename="test.jpg"
+Content-Type: image/jpeg
+
+< c:\Users\ADMIN\Pictures\MC-polo-mat sau.jpg
+--FootballVintageBoundary--
+
+
+### ĐĂNG NHẬP ADMIN
+POST http://localhost:8080/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@footballshop.com",
+  "password": "Admin@123456"
+}
